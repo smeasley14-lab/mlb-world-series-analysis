@@ -1,0 +1,14 @@
+
+import "../index.malloy"
+
+# artifact { title="World Series vs. Other Teams" } dashboard {columns=4}
+query: finalist_comparison is mlb_teams -> {
+  group_by:
+    made_world_series
+  aggregate:
+    team_seasons
+    avg_win_pct
+    avg_ops
+    avg_era
+    avg_run_differential
+}

@@ -1,0 +1,6 @@
+import "../index.malloy"
+# artifact { title="Model evaluation | Plotly" } dashboard {columns=3}
+query: eval_plotly is model_evaluation -> {
+  group_by: season
+  aggregate: model_a_hits; model_b_hits; holdout_finalists; model_a_top_two_recall; model_b_top_two_recall
+}

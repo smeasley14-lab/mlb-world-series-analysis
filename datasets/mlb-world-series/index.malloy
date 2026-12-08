@@ -1,0 +1,130 @@
+
+##! experimental.access_modifiers
+
+##" MLB World Series Analysis, 2020–2025.
+##" Contains one record per MLB team per season.
+##" Use this dataset to compare regular-season performance
+##" with postseason outcomes and identify World Series contenders.
+##" The 2020 regular season was shortened to 60 games.
+
+#" MLB team-season statistics and postseason results.
+#(agent) Each row represents one MLB team in one season.
+#(agent) Use win_pct for Model A's baseline predictor.
+#(agent) Model B uses win_pct, ops, era, and run_differential.
+#(agent) Higher OPS and win_pct are generally better; lower ERA is better.
+#(agent) made_world_series identifies teams that reached the World Series.
+#(agent) Do not interpret correlations as proof of causation.
+#(agent) The 2020 season was shortened, so raw season totals are not directly comparable across all years.
+source: mlb_teams is duckdb.table('datasets/mlb-world-series/mlb_team_analysis.csv') extend {
+
+  dimension:
+    #" Regular-season winning percentage, from 0 to 1.
+    #" For example, 0.600 represents a 60% winning percentage.
+    #" Baseline predictor for Model A.
+    winning_percentage is win_pct
+
+    #" On-base Plus Slugging measures offensive performance.
+    #" Higher OPS indicates stronger hitting.
+    #" Offensive predictor for Model B.
+    offensive_ops is ops
+
+    #" Earned Run Average measures earned runs allowed per nine innings.
+    #" Lower ERA indicates stronger pitching.
+    #" Pitching predictor for Model B.
+    pitching_era is era
+
+    #" Runs scored minus runs allowed during the regular season.
+    #" Positive values indicate a team outscored its opponents.
+    #" Fourth predictor for Model B.
+    season_run_differential is run_differential
+
+  measure:
+    team_seasons is count()
+    avg_win_pct is avg(win_pct)
+    avg_ops is avg(ops)
+    avg_era is avg(era)
+    avg_whip is avg(whip)
+    avg_run_differential is avg(run_differential)
+    playoff_teams is sum(made_playoffs)
+    world_series_teams is sum(made_world_series)
+
+  view:
+    # bar_chart
+    world_series_by_team is {
+      group_by: team_name
+      aggregate: world_series_teams
+      order_by: world_series_teams desc
+      limit: 15
+    }
+
+    # line_chart
+    winning_pct_by_season is {
+      group_by: season
+      aggregate: avg_win_pct
+      order_by: season
+    }
+
+    # bar_chart
+    finalists_by_season is {
+      group_by: season
+      aggregate: world_series_teams
+      order_by: season
+    }
+}
+
+# artifact title="MLB Performance Overview"
+run: mlb_teams -> {
+  aggregate:
+    team_seasons
+    avg_win_pct
+    avg_ops
+    avg_era
+    avg_whip
+    avg_run_differential
+    playoff_teams
+    world_series_teams
+}
+
+#(agent) Model predictions use 2024–2025 test data only.
+#(agent) Model A uses winning percentage alone.
+#(agent) Model B adds OPS, ERA, and run differential.
+#(agent) Predicted probabilities are estimates, not guarantees.
+#" Predicted World Series probabilities for all MLB teams in the 2024–2025 test seasons, comparing a winning-percentage-only model with a model using offense, pitching, and run differential.
+source: model_predictions is duckdb.table('datasets/mlb-world-series/model_predictions.csv') extend {
+  measure:
+    avg_model_a_probability is avg(prob_model_a)
+    avg_model_b_probability is avg(prob_model_b)
+    actual_finalists is sum(made_world_series)
+    predicted_team_seasons is count()
+}
+
+#" Yearly evaluation of two World Series prediction models, using the top two predicted teams in each test season.
+#(agent) Recall measures the proportion of actual World Series finalists identified among each model's top two teams.
+#(agent) Model A uses winning percentage; Model B adds OPS, ERA, and run differential.
+source: model_performance is duckdb.table('datasets/mlb-world-series/model_performance.csv') extend {
+  measure:
+    avg_model_a_recall is avg(model_a_recall)
+    avg_model_b_recall is avg(model_b_recall)
+    total_model_a_correct is sum(model_a_correct)
+    total_model_b_correct is sum(model_b_correct)
+    total_actual_finalists is sum(actual_finalists)
+}
+
+##" Holdout-season model performance. All measures aggregate correctly across 2024 and 2025.
+#(agent) Evaluate top-two selection recall by dividing correct finalist picks by actual finalists.
+#(agent) Compare models on the same holdout seasons. Do not confuse top-two recall with binary classification accuracy.
+source: model_evaluation is duckdb.table('datasets/mlb-world-series/model_performance.csv') extend {
+  measure:
+    #" Actual finalists in the evaluation sample (two per season).
+    holdout_finalists is sum(actual_finalists)
+    #" Number of actual finalists among Model A's top-two predictions per season.
+    model_a_hits is sum(model_a_correct)
+    #" Number of actual finalists among Model B's top-two predictions per season.
+    model_b_hits is sum(model_b_correct)
+    #" Model A top-two recall (correct finalist picks divided by actual finalists).
+    model_a_top_two_recall is sum(model_a_correct) / sum(actual_finalists)
+    #" Model B top-two recall (correct finalist picks divided by actual finalists).
+    model_b_top_two_recall is sum(model_b_correct) / sum(actual_finalists)
+    #" Improvement in top-two recall of Model B relative to Model A, in percentage points as a proportion.
+    recall_lift_b_minus_a is (sum(model_b_correct) - sum(model_a_correct)) / sum(actual_finalists)
+}

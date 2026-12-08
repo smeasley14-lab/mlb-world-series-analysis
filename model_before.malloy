@@ -1,0 +1,3 @@
+
+source: mlb_teams is duckdb.table('mlb_team_analysis.csv')
+

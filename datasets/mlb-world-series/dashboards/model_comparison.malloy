@@ -1,0 +1,14 @@
+
+import "../index.malloy"
+
+# artifact { title="Model A vs. Model B Performance" } dashboard {columns=3}
+query: model_comparison is model_performance -> {
+  group_by:
+    season
+  aggregate:
+    total_model_a_correct
+    total_model_b_correct
+    total_actual_finalists
+    avg_model_a_recall
+    avg_model_b_recall
+}

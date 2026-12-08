@@ -1,0 +1,18 @@
+
+import "../index.malloy"
+
+# artifact { title="MLB World Series | Performance Dashboard" } dashboard {columns=3}
+query: overview is mlb_teams -> {
+  aggregate:
+    team_seasons
+    playoff_teams
+    world_series_teams
+    avg_win_pct
+    avg_ops
+    avg_era
+
+  nest:
+    world_series_by_team
+    winning_pct_by_season
+    finalists_by_season
+}
